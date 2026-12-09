@@ -3607,10 +3607,19 @@ If these files exist elsewhere or need to be synthesized, locate them or run the
         el.btnLaunchStudy.disabled = true;
         el.btnLaunchStudy.textContent = "Launching Study...";
 
-        // 1. Upload any pending base64 audio files in chunks of 50 to prevent timeout or payload limit
+        // Guard: if items lost base64 (e.g. after a page refresh) and have no audio_url yet, block launch
+        const missingAudioItems = (state.wizardData.items || []).filter(it => !it.base64 && !it.audio_url);
+        if (missingAudioItems.length > 0) {
+          showToast(`${missingAudioItems.length} audio clip(s) are missing file data (e.g. after a refresh). Please re-upload them in Step 2 before launching.`, "error");
+          el.btnLaunchStudy.disabled = false;
+          el.btnLaunchStudy.textContent = "Launch & Generate Shareable Link";
+          return;
+        }
+
+        // 1. Upload any pending base64 audio files 1 at a time to prevent Cloudflare/tunnel timeouts and show accurate progress
         const filesToUpload = state.wizardData.items.filter(it => it.base64);
         if (filesToUpload.length > 0) {
-          const CHUNK_SIZE = 50;
+          const CHUNK_SIZE = 1;
           for (let c = 0; c < filesToUpload.length; c += CHUNK_SIZE) {
             const chunk = filesToUpload.slice(c, c + CHUNK_SIZE);
             el.btnLaunchStudy.textContent = `Uploading audio (${Math.min(c + CHUNK_SIZE, filesToUpload.length)}/${filesToUpload.length})...`;
